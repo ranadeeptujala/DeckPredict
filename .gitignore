@@ -1,0 +1,69 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Trained models (regenerate with train scripts or --sync from SageMaker)
+artifacts/
+
+# SageMaker local uploads (regenerated)
+sm_training/cards_data/
+
+# AWS config — ignore only the real file (not aws_config.env.example)
+sm_training/aws_config.env
+sm_training/iam/
+**/aws_config.env
+!**/aws_config.env.example
+.env
+.env.local
+.env.*.local
+**/.env.local
+
+# Credentials and keys — never commit
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*
+*_credentials.json
+secrets/
+.aws/
+**/aws_credentials
+**/gcloud/
+*-service-account*.json
+google-credentials.json
+application_default_credentials.json
+
+# Spyder / IDE
+.spyproject/
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs and temp
+*.log
+tmp/
+temp/
+.agent-tools/
+
+# Safe to commit (keep last so negation rules above don't block it)
+!sm_training/aws_config.env.example
