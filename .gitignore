@@ -59,6 +59,10 @@ application_default_credentials.json
 .DS_Store
 Thumbs.db
 
+# React UI
+ui/node_modules/
+ui/dist/
+
 # Logs and temp
 *.log
 tmp/

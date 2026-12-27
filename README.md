@@ -18,62 +18,65 @@ This is **not** hand equity, GTO, or a casino tool — just XGBoost + FastAPI pr
 ```mermaid
 flowchart TB
   classDef client fill:#DBEAFE,stroke:#2563EB,stroke-width:2px,color:#1E40AF
+  classDef ui fill:#E0E7FF,stroke:#4F46E5,stroke-width:2px,color:#312E81
   classDef serve fill:#D1FAE5,stroke:#059669,stroke-width:2px,color:#065F46
   classDef bundle fill:#CCFBF1,stroke:#0D9488,stroke-width:2px,color:#115E59
   classDef disk fill:#FFEDD5,stroke:#EA580C,stroke-width:2px,color:#9A3412
   classDef train fill:#EDE9FE,stroke:#7C3AED,stroke-width:2px,color:#5B21B6
   classDef cloud fill:#FCE7F3,stroke:#DB2777,stroke-width:2px,color:#9D174D
-  classDef config fill:#F3F4F6,stroke:#6B7280,stroke-width:1px,color:#374151,stroke-dasharray:4
+  classDef config fill:#F3F4F6,stroke:#6B7280,stroke-width:1px,color:#374151
 
-  subgraph clients["  Clients  "]
+  subgraph clients [Clients]
     direction LR
-    SW["Swagger UI<br/>GET /docs"]
-    API["HTTP clients<br/>curl and apps"]
+    SW["Swagger /docs"]
+    RUI["React UI ui/"]
+    API["curl and apps"]
   end
 
-  subgraph serving["  Request path  "]
+  subgraph serving [Request path]
     direction LR
     RS["run_server.py"]
     UV["Uvicorn"]
-    MAIN["app/main.py<br/>FastAPI"]
+    MAIN["app/main.py FastAPI"]
     RS --> UV --> MAIN
   end
 
-  subgraph bundles["  Inference  "]
+  subgraph bundles [Inference]
     direction LR
-    CB["card_bundle<br/>rank + suit"]
-    NC["next_card_bundle<br/>history"]
+    CB["card_bundle"]
+    NC["next_card_bundle"]
   end
 
-  subgraph artifacts["  Local artifacts  "]
+  subgraph artifacts [Local artifacts]
     direction LR
-    AC[("artifacts/cards<br/>model.joblib")]
-    AN[("artifacts/next_card<br/>model.joblib")]
+    AC["artifacts/cards/model.joblib"]
+    AN["artifacts/next_card/model.joblib"]
   end
 
-  subgraph train_local["  Train on this machine  "]
+  subgraph train_local [Train locally]
     direction LR
     TC["train_cards.py"]
     TN["train_next_card.py"]
   end
 
-  subgraph train_cloud["  AWS optional  "]
+  subgraph train_cloud [AWS optional]
     direction LR
     CFG["aws_config.env"]
     LAUNCH["launch_cards_training_job.py"]
-    SM{{"SageMaker<br/>52-card XGBoost"}}
+    SM["SageMaker XGBoost"]
     UP["upload_models_to_s3.py"]
-    S3[(("S3<br/>models/"))]
+    S3[("S3 models prefix")]
     CFG -.-> LAUNCH
     CFG -.-> UP
     LAUNCH --> SM
-    SM -->|"--sync"| AC
+    SM -->|sync| AC
     AC --> UP
     AN --> UP
     UP --> S3
   end
 
   SW --> MAIN
+  RUI -->|HTTP port 8000| MAIN
   API --> MAIN
   MAIN --> CB
   MAIN --> NC
@@ -86,6 +89,7 @@ flowchart TB
   S3 -.->|LOAD_MODELS_FROM_S3| NC
 
   class SW,API client
+  class RUI ui
   class RS,UV,MAIN serve
   class CB,NC bundle
   class AC,AN disk
@@ -96,6 +100,7 @@ flowchart TB
 
 | Flow | What happens |
 |------|----------------|
+| **React UI** | `npm run dev` in `ui/` (port **5173**) calls the API on **8000** via CORS (`/health`, `/predict/*`). |
 | **Serve** | `run_server.py` may run `train_cards.py` once, then Uvicorn loads bundles from `artifacts/` (optionally refreshing from S3). |
 | **Predict** | `POST /predict/card` uses 6 features; `POST /predict/card/next` uses up to 24 features from `history`. |
 | **Cloud train** | SageMaker job writes the card pack; `--sync` copies into `artifacts/cards/`. Next-card is local-only today. |
@@ -107,6 +112,7 @@ Plain-text view (when Mermaid does not render):
                          CLIENTS                    REQUEST PATH
                     ┌─────────────────┐    ┌──────────────────────────────┐
                     │ Swagger  /docs  │───▶│ run_server → Uvicorn → API   │
+                    │ React UI :5173  │───▶│         (FastAPI :8000)        │
                     │ curl / apps     │    └──────────────┬───────────────┘
                     └─────────────────┘                   │
                                                           ▼
@@ -144,9 +150,29 @@ python train_next_card.py    # optional, for /predict/card/next
 python run_server.py
 ```
 
-Open **http://127.0.0.1:8000/docs**
+Open **http://127.0.0.1:8000/docs** or the **React UI** (below).
 
 **macOS:** `brew install libomp` if XGBoost fails to load.
+
+---
+
+## React UI
+
+Poker-themed frontend in **`ui/`** (Vite + React + TypeScript).
+
+```bash
+# Terminal 1 — API
+python run_server.py
+
+# Terminal 2 — UI
+cd ui
+npm install
+npm run dev
+```
+
+Open **http://127.0.0.1:5173** — tabs for **Name a card** and **What’s next?** with probability bars.
+
+Optional: set `VITE_API_BASE` in `ui/.env` if the API is not on `http://127.0.0.1:8000`.
 
 ---
 
@@ -298,6 +324,7 @@ MODEL_S3_PREFIX=xgboost-fastapi/models
 | `train_cards.py` | Local card training |
 | `train_next_card.py` | Local next-card training |
 | `run_server.py` | Train card model if needed, then start API ([details](#run-the-server)) |
+| `ui/` | React UI for `/predict/card` and `/predict/card/next` |
 | `sm_training/launch_cards_training_job.py` | SageMaker cards |
 | `upload_models_to_s3.py` | Push joblib to S3 |
 
